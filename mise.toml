@@ -1,0 +1,6 @@
+[settings]
+lockfile = true
+
+[tools]
+terraform = "1.17.3"
+checkov = "3.4.15"
