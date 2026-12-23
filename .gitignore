@@ -1,0 +1,27 @@
+# Local
+.DS_Store
+.env
+mise.local.toml
+
+# built lambda package
+*.zip
+
+# python
+__pycache__/
+.venv/
+
+# terraform
+.terraform/
+
+*.tfstate
+*.tfstate.*
+
+crash.log
+crash.*.log
+
+*.tfvars
+*.tfvars.json
+!staging.tfvars
+!prod.tfvars
+
+*tfplan*
