@@ -36,3 +36,11 @@ This module creates the health check Lambda, its log group and its IAM role. The
 ## Versions
 
 Terraform publishes a new version when the code or the settings change. Callers use the `live` alias. For a rollback, revert the commit and deploy again.
+
+## Outputs
+
+| Name | Description |
+| --- | --- |
+| `function_name` | Name of the Lambda function |
+| `alias_name` | Name of the alias that receives the requests |
+| `alias_invoke_arn` | ARN that API Gateway uses to call the alias |
