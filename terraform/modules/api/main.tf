@@ -7,8 +7,17 @@ resource "aws_api_gateway_rest_api" "this" {
   name        = local.name
   description = "Health check endpoint for ${var.environment}"
 
+  # default is TLS_1_0
+  security_policy = "TLS_1_2"
+
   endpoint_configuration {
     types = ["REGIONAL"]
+  }
+
+  # a change of the TLS policy takes about 15 minutes, default timeout is 3
+  timeouts {
+    create = "30m"
+    update = "30m"
   }
 
   lifecycle {
