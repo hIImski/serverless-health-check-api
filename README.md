@@ -131,7 +131,7 @@ Do this once for each AWS account.
 1. In a fork or a copy, set `github_subject` in `bootstrap/locals.tf` to your repository. In a fork, also enable the workflows in the **Actions** tab. This command prints the value for `github_subject`:
 
    ```bash
-   gh api repos/<owner>/<repo> --jq '"repo:\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"'
+   gh api repos/$OWNER/$REPO --jq '"repo:\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"'
    ```
 
 2. Create the resources of `bootstrap/` with a local state. The state bucket does not exist yet, so move the backend file away first:
@@ -342,10 +342,11 @@ Set up the [local shell](#local-shell) first. Start each step from the root of t
 
 5. Destroy `bootstrap/`. Do this last, because its bucket contains the state of both environments.
 
-   In `bootstrap/s3-state.tf`, replace the `lifecycle` block of the bucket with `force_destroy = true`. Then apply the change, move the state to your computer and destroy the resources:
+   The `perl` command replaces the `lifecycle` block of the bucket with `force_destroy = true`, so that Terraform can delete it (or you can replace the block manually as well). The next commands apply this change, move the state to your computer and destroy the resources:
 
    ```bash
    cd bootstrap
+   perl -0pi -e 's/lifecycle \{\s*prevent_destroy = true\s*\}/force_destroy = true/' s3-state.tf
    terraform init -reconfigure -backend-config="bucket=$BUCKET" &&
      terraform apply &&
      mv backend.tf backend.tf.off &&
@@ -353,6 +354,17 @@ Set up the [local shell](#local-shell) first. Start each step from the root of t
      terraform destroy
    ```
 
-6. Delete the GitHub secret `AWS_ACCOUNT_ID` and the environments `staging` and `prod`.
+6. Delete the GitHub secret and the environments:
+
+   ```bash
+   OWNER="<owner>"
+   REPO="<repo>"
+
+   gh secret delete AWS_ACCOUNT_ID --repo "$OWNER/$REPO"
+   gh api -X DELETE "repos/$OWNER/$REPO/environments/staging"
+   gh api -X DELETE "repos/$OWNER/$REPO/environments/prod"
+   ```
 
 AWS deletes the two KMS keys after a waiting period of 30 days. Keys in the waiting period cost nothing.
+
+AWS also keeps a backup of each deleted table for 35 days, at no cost. It then deletes the backup.
