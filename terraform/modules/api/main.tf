@@ -7,8 +7,10 @@ resource "aws_api_gateway_rest_api" "this" {
   name        = local.name
   description = "Health check endpoint for ${var.environment}"
 
-  # default is TLS_1_0
-  security_policy = "TLS_1_2"
+  # allows only TLS 1.2 and 1.3, default is TLS_1_0
+  # aws rejects the older TLS_1_2 policy for this API
+  security_policy      = "SecurityPolicy_TLS13_1_2_2021_06"
+  endpoint_access_mode = "BASIC"
 
   endpoint_configuration {
     types = ["REGIONAL"]
