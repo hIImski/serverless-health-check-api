@@ -6,7 +6,7 @@ This module creates the REST API with the `/health` endpoint. API Gateway checks
 
 | Resource | Name | Settings |
 | --- | --- | --- |
-| REST API | `<env>-health-check-api` | Regional, `/health` accepts GET and POST |
+| REST API | `<env>-health-check-api` | Regional, TLS 1.2 or later, `/health` accepts GET and POST |
 | Stage | `<env>` | 5 requests per second, bursts of 10 |
 | API key | `<env>-health-check-api-key` | AWS generates the value |
 | Usage plan | `<env>-health-check-usage-plan` | Connects the API key to the stage |
