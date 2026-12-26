@@ -24,3 +24,12 @@ module "function" {
   table_arn                = module.database.table_arn
   table_key_arn            = module.database.key_arn
 }
+
+module "api" {
+  source = "./modules/api"
+
+  environment         = var.environment
+  function_name       = module.function.function_name
+  function_alias      = module.function.alias_name
+  function_invoke_arn = module.function.alias_invoke_arn
+}
