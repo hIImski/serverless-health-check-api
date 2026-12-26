@@ -29,6 +29,8 @@ This module creates the health check Lambda, its log group and its IAM role. The
 
 ## Permissions of the role
 
+The role can do only these actions:
+
 - Write to its own log group.
 - Add items to the requests table. The role cannot read or delete items.
 - Decrypt with the KMS key of the table, only through DynamoDB.
