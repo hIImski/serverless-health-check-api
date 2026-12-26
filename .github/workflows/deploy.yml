@@ -1,0 +1,60 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  staging:
+    name: Deploy staging
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: staging
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      STATE_BUCKET: shared-health-check-tfstate-${{ secrets.AWS_ACCOUNT_ID }}-eu-north-1-an
+      TF_VAR_allowed_account_ids: '["${{ secrets.AWS_ACCOUNT_ID }}"]'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          install_args: terraform
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: eu-north-1
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/staging-github-deploy-role
+
+      - name: Init
+        working-directory: terraform
+        run: |
+          terraform init -input=false -lockfile=readonly \
+            -backend-config=staging.s3.tfbackend \
+            -backend-config="bucket=$STATE_BUCKET"
+
+      - name: Plan
+        working-directory: terraform
+        run: terraform plan -input=false -var-file=staging.tfvars -out=tfplan
+
+      - name: Apply
+        working-directory: terraform
+        run: terraform apply -input=false tfplan
