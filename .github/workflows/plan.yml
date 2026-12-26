@@ -52,6 +52,13 @@ jobs:
             -backend-config="$ENVIRONMENT.s3.tfbackend" \
             -backend-config="bucket=$STATE_BUCKET"
 
+      # terraform prints the key when it replaces the usage plan key, and this log is public
+      - name: Hide the API key in the log
+        working-directory: terraform
+        run: |
+          terraform state pull |
+            jq -r '.resources[]? | select(.type == "aws_api_gateway_api_key") | .instances[].attributes.value | "::add-mask::\(.)"'
+
       # The plan role cannot write the lock file.
       - name: Plan
         working-directory: terraform
