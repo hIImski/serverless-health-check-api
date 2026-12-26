@@ -25,6 +25,7 @@ This module creates the REST API with the `/health` endpoint. API Gateway checks
 | Name | Description |
 | --- | --- |
 | `health_url` | URL of the `/health` endpoint |
+| `api_key_id` | ID of the API key, used to read its value from AWS |
 
 ## Responses from API Gateway
 
