@@ -46,7 +46,7 @@ GitHub Actions gets short-lived AWS credentials through OpenID Connect (OIDC). T
 | Tool | Version | Used for |
 | --- | --- | --- |
 | Terraform | 1.17.3 | All Terraform commands. Other 1.17 versions work too. |
-| AWS CLI | 2.44.6 | Account ID, API key, logs and table |
+| AWS CLI | 2.44.6 | Account ID, API key, logs and table. `aws login` needs 2.32 or later. |
 | uv | 0.12.10 | Lambda package and dependency scan |
 | Python | 3.14.11 | Lambda unit tests |
 | Checkov | 3.4.15 | Security scan |
@@ -223,6 +223,28 @@ API Gateway rejects these requests, and they do not reach the Lambda:
 | Unknown path | 404 |
 | Method other than GET or POST | 405 |
 | More than 5 requests per second, with bursts of 10 | 429 |
+
+Try the rejected requests:
+
+```bash
+# 400: no payload field
+curl -i "$URL" -H "x-api-key: $API_KEY" -H "Content-Type: application/json" -d '{"name": "test"}'
+
+# 400: the body is not JSON
+curl -i "$URL" -H "x-api-key: $API_KEY" -H "Content-Type: application/json" -d 'test'
+
+# 401: no API key
+curl -i "$URL"
+
+# 401: wrong API key
+curl -i "$URL" -H "x-api-key: wrong"
+
+# 404: unknown path
+curl -i "$URL/unknown" -H "x-api-key: $API_KEY"
+
+# 405: wrong method
+curl -i -X DELETE "$URL" -H "x-api-key: $API_KEY"
+```
 
 Read the logs and the saved requests:
 
