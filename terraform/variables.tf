@@ -8,6 +8,11 @@ variable "environment" {
   }
 }
 
+variable "deletion_protection" {
+  description = "Block the deletion of the requests table"
+  type        = bool
+}
+
 variable "region" {
   description = "AWS region for all resources"
   type        = string
