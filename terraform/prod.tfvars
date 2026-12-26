@@ -1,1 +1,2 @@
-environment = "prod"
+environment         = "prod"
+deletion_protection = true
