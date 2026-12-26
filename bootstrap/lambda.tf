@@ -173,7 +173,8 @@ data "aws_iam_policy_document" "deploy_function" {
       "logs:PutRetentionPolicy",
       "logs:TagResource",
     ]
-    resources = [local.function_log_arns[each.key]]
+    # creating a log group with tags is denied without ":*"
+    resources = [local.function_log_arns[each.key], "${local.function_log_arns[each.key]}:*"]
   }
 
   # AWS does not support resource-level permissions for this action.
