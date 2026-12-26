@@ -26,3 +26,11 @@ Apply `bootstrap/` before you use this module. It creates the two CI roles that 
 - The deploy role manages the key. It can encrypt and decrypt only through DynamoDB.
 - The plan role can read the key settings.
 - The AWS account has full access to the key. An administrator can give access to other roles with IAM policies.
+
+## Outputs
+
+| Name | Description |
+| --- | --- |
+| `table_name` | Name of the requests table |
+| `table_arn` | ARN of the requests table |
+| `key_arn` | ARN of the KMS key that encrypts the table |
