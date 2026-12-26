@@ -1,0 +1,85 @@
+name: Deploy environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+    secrets:
+      AWS_ACCOUNT_ID:
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # prod waits here for a manual approval
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      STATE_BUCKET: shared-health-check-tfstate-${{ secrets.AWS_ACCOUNT_ID }}-eu-north-1-an
+      TF_VAR_allowed_account_ids: '["${{ secrets.AWS_ACCOUNT_ID }}"]'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          install_args: terraform python uv aws-cli
+
+      - name: Package the Lambda
+        run: lambda/build.sh
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: eu-north-1
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ inputs.environment }}-github-deploy-role
+
+      - name: Init
+        working-directory: terraform
+        run: |
+          terraform init -input=false -lockfile=readonly \
+            -backend-config="$ENVIRONMENT.s3.tfbackend" \
+            -backend-config="bucket=$STATE_BUCKET"
+
+      - name: Plan
+        working-directory: terraform
+        run: terraform plan -input=false -var-file="$ENVIRONMENT.tfvars" -out=tfplan
+
+      - name: Apply
+        working-directory: terraform
+        run: terraform apply -input=false tfplan
+
+      - name: Smoke test
+        working-directory: terraform
+        run: |
+          url=$(terraform output -raw health_url)
+          key_id=$(terraform output -raw api_key_id)
+          key=$(aws apigateway get-api-key --api-key "$key_id" --include-value --query value --output text)
+          echo "::add-mask::$key"
+
+          # a new API or key needs some time before it works
+          curl --silent --show-error --fail --max-time 10 --retry 12 --retry-delay 5 --retry-all-errors \
+            --header "x-api-key: $key" "$url"
+
+          status=$(curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' "$url")
+          if [ "$status" != 401 ]; then
+            echo "::error::Expected 401 without an API key, got $status"
+            exit 1
+          fi
