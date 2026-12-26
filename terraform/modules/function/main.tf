@@ -73,8 +73,8 @@ data "archive_file" "package" {
 }
 
 resource "aws_lambda_function" "this" {
-  # checkov:skip=CKV_AWS_50:not needed
-  # checkov:skip=CKV_AWS_115:not needed
+  # checkov:skip=CKV_AWS_50:x-ray needs wildcard perms, logs are enough for one function
+  # checkov:skip=CKV_AWS_115:account limit is only 10 concurrent runs, nothing left to reserve
   # checkov:skip=CKV_AWS_116:DLQ not needed
   # checkov:skip=CKV_AWS_117:not needed, for now
   # checkov:skip=CKV_AWS_173:no secrets are passed to lambda
