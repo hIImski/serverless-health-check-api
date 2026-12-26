@@ -22,9 +22,26 @@ resource "aws_api_gateway_resource" "health" {
   path_part   = "health"
 }
 
-resource "aws_api_gateway_method" "health" {
-  # checkov:skip=CKV2_AWS_53:lambda checks the payload
+resource "aws_api_gateway_model" "payload" {
+  rest_api_id  = aws_api_gateway_rest_api.this.id
+  name         = "Payload"
+  description  = "JSON object with the key payload"
+  content_type = "application/json"
 
+  schema = jsonencode({
+    "$schema" = "http://json-schema.org/draft-04/schema#"
+    type      = "object"
+    required  = ["payload"]
+  })
+}
+
+resource "aws_api_gateway_request_validator" "body" {
+  rest_api_id           = aws_api_gateway_rest_api.this.id
+  name                  = "${var.environment}-health-check-body-validator"
+  validate_request_body = true
+}
+
+resource "aws_api_gateway_method" "health" {
   for_each = local.methods
 
   rest_api_id      = aws_api_gateway_rest_api.this.id
@@ -32,6 +49,10 @@ resource "aws_api_gateway_method" "health" {
   http_method      = each.key
   authorization    = "NONE"
   api_key_required = true
+
+  # $default checks every content type, without it text/plain skips the validation
+  request_validator_id = aws_api_gateway_request_validator.body.id
+  request_models       = each.key == "POST" ? { "$default" = aws_api_gateway_model.payload.name } : {}
 }
 
 resource "aws_api_gateway_integration" "health" {
@@ -58,6 +79,80 @@ resource "aws_lambda_permission" "api" {
   source_arn    = "${aws_api_gateway_rest_api.this.execution_arn}/${var.environment}/${each.key}/health"
 }
 
+# all other methods get 405 here, without a call to lambda
+resource "aws_api_gateway_method" "other" {
+  # checkov:skip=CKV_AWS_59:only returns 405, nothing behind it
+  # checkov:skip=CKV2_AWS_53:only returns 405, nothing to validate
+
+  rest_api_id   = aws_api_gateway_rest_api.this.id
+  resource_id   = aws_api_gateway_resource.health.id
+  http_method   = "ANY"
+  authorization = "NONE"
+}
+
+resource "aws_api_gateway_integration" "other" {
+  rest_api_id = aws_api_gateway_rest_api.this.id
+  resource_id = aws_api_gateway_resource.health.id
+  http_method = aws_api_gateway_method.other.http_method
+  type        = "MOCK"
+
+  request_templates = {
+    "$default" = jsonencode({ statusCode = 405 })
+  }
+}
+
+resource "aws_api_gateway_method_response" "other" {
+  rest_api_id = aws_api_gateway_rest_api.this.id
+  resource_id = aws_api_gateway_resource.health.id
+  http_method = aws_api_gateway_method.other.http_method
+  status_code = "405"
+
+  response_parameters = {
+    "method.response.header.Allow" = true
+  }
+}
+
+resource "aws_api_gateway_integration_response" "other" {
+  rest_api_id = aws_api_gateway_rest_api.this.id
+  resource_id = aws_api_gateway_resource.health.id
+  http_method = aws_api_gateway_integration.other.http_method
+  status_code = aws_api_gateway_method_response.other.status_code
+
+  response_parameters = {
+    "method.response.header.Allow" = "'GET, POST'"
+  }
+
+  response_templates = {
+    "application/json" = jsonencode({ message = "Method Not Allowed" })
+  }
+}
+
+# default is 403
+resource "aws_api_gateway_gateway_response" "invalid_api_key" {
+  rest_api_id   = aws_api_gateway_rest_api.this.id
+  response_type = "INVALID_API_KEY"
+  status_code   = "401"
+
+  response_parameters = {
+    "gatewayresponse.header.WWW-Authenticate" = "'ApiKey'"
+  }
+
+  response_templates = {
+    "application/json" = jsonencode({ message = "Unauthorized" })
+  }
+}
+
+# api gateway uses this response for unknown paths, default is 403
+resource "aws_api_gateway_gateway_response" "unknown_path" {
+  rest_api_id   = aws_api_gateway_rest_api.this.id
+  response_type = "MISSING_AUTHENTICATION_TOKEN"
+  status_code   = "404"
+
+  response_templates = {
+    "application/json" = jsonencode({ message = "Not Found" })
+  }
+}
+
 resource "aws_api_gateway_deployment" "this" {
   rest_api_id = aws_api_gateway_rest_api.this.id
 
@@ -66,7 +161,12 @@ resource "aws_api_gateway_deployment" "this" {
     redeploy = filesha256("${path.module}/main.tf")
   }
 
-  depends_on = [aws_api_gateway_integration.health]
+  depends_on = [
+    aws_api_gateway_integration.health,
+    aws_api_gateway_integration_response.other,
+    aws_api_gateway_gateway_response.invalid_api_key,
+    aws_api_gateway_gateway_response.unknown_path,
+  ]
 
   lifecycle {
     create_before_destroy = true
