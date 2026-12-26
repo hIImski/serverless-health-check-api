@@ -7,4 +7,8 @@ locals {
   function_arns      = { for env in local.environments : env => "arn:aws:lambda:${var.region}:${data.aws_caller_identity.current.account_id}:function:${env}-health-check-function" }
   function_log_arns  = { for env in local.environments : env => "arn:aws:logs:${var.region}:${data.aws_caller_identity.current.account_id}:log-group:${env}-health-check-function" }
   function_role_arns = { for env in local.environments : env => "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${env}-health-check-function-role" }
+
+  # API Gateway generates the IDs, so names cannot limit access. The policies use the Environment tag.
+  api_collection_arns = [for type in ["restapis", "apikeys", "usageplans"] : "arn:aws:apigateway:${var.region}::/${type}"]
+  api_resource_arns   = [for arn in local.api_collection_arns : "${arn}/*"]
 }
