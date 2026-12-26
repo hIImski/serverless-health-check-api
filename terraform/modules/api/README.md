@@ -1,6 +1,6 @@
 # API module
 
-This module creates the REST API with the `/health` endpoint. API Gateway checks the API key and the request rate, then calls the Lambda.
+This module creates the REST API with the `/health` endpoint. API Gateway checks the API key, the request rate and the body, then calls the Lambda.
 
 ## Resources
 
@@ -28,9 +28,14 @@ This module creates the REST API with the `/health` endpoint. API Gateway checks
 
 ## Responses from API Gateway
 
+These requests do not reach the Lambda.
+
 | Status | Reason |
 | --- | --- |
-| 403 | The API key is missing or wrong, or the method is not GET or POST |
+| 400 | The body of a POST request is not a JSON object with the key `payload` |
+| 401 | The API key is missing or wrong |
+| 404 | The path is not `/health` |
+| 405 | The method is not GET or POST |
 | 429 | Too many requests |
 
 ## Limits
