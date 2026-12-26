@@ -1,0 +1,39 @@
+# API module
+
+This module creates the REST API with the `/health` endpoint. API Gateway checks the API key and the request rate, then calls the Lambda.
+
+## Resources
+
+| Resource | Name | Settings |
+| --- | --- | --- |
+| REST API | `<env>-health-check-api` | Regional, `/health` accepts GET and POST |
+| Stage | `<env>` | 5 requests per second, bursts of 10 |
+| API key | `<env>-health-check-api-key` | AWS generates the value |
+| Usage plan | `<env>-health-check-usage-plan` | Connects the API key to the stage |
+
+## Inputs
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `environment` | `string` | Environment name, used as the prefix of all resource names |
+| `function_name` | `string` | Name of the Lambda function that handles the requests |
+| `function_alias` | `string` | Alias of the Lambda function that receives the requests |
+| `function_invoke_arn` | `string` | ARN that API Gateway uses to call the alias |
+
+## Outputs
+
+| Name | Description |
+| --- | --- |
+| `health_url` | URL of the `/health` endpoint |
+
+## Responses from API Gateway
+
+| Status | Reason |
+| --- | --- |
+| 403 | The API key is missing or wrong, or the method is not GET or POST |
+| 429 | Too many requests |
+
+## Limits
+
+- Terraform stores the value of the API key in the state. Only the CI roles and the administrator can read the state.
+- AWS applies the throttling limits on a best-effort basis. Some requests can go over the limit.
