@@ -3,7 +3,7 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
-# Plan roles: read-only, for pull requests and for the plan on main before an approval.
+# Plan roles: read-only, only for pull requests.
 
 data "aws_iam_policy_document" "plan_trust" {
   statement {
@@ -23,10 +23,7 @@ data "aws_iam_policy_document" "plan_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values = [
-        "${local.github_subject}:pull_request",
-        "${local.github_subject}:ref:refs/heads/main",
-      ]
+      values   = ["${local.github_subject}:pull_request"]
     }
   }
 }
