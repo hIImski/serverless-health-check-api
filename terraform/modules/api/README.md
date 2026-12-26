@@ -33,7 +33,7 @@ These requests do not reach the Lambda.
 
 | Status | Reason |
 | --- | --- |
-| 400 | The body of a POST request is not a JSON object with the key `payload` |
+| 400 | The body of a POST request is not a JSON object with a `payload` field |
 | 401 | The API key is missing or wrong |
 | 404 | The path is not `/health` |
 | 405 | The method is not GET or POST |
