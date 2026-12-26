@@ -13,3 +13,14 @@ module "database" {
   deploy_role_arn     = "${local.ci_role_arn_prefix}-deploy-role"
   plan_role_arn       = "${local.ci_role_arn_prefix}-plan-role"
 }
+
+module "function" {
+  source = "./modules/function"
+
+  environment              = var.environment
+  package_dir              = "${path.root}/../lambda/build"
+  permissions_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.environment}-health-check-function-boundary"
+  table_name               = module.database.table_name
+  table_arn                = module.database.table_arn
+  table_key_arn            = module.database.key_arn
+}
