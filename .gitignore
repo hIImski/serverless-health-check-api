@@ -5,6 +5,7 @@ mise.local.toml
 
 # built lambda package
 *.zip
+lambda/build/
 
 # python
 __pycache__/

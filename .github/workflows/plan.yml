@@ -35,7 +35,10 @@ jobs:
 
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          install_args: terraform
+          install_args: terraform python uv
+
+      - name: Package the Lambda
+        run: lambda/build.sh
 
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
