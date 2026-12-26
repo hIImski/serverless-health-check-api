@@ -2,7 +2,21 @@
 
 This project runs a `/health` endpoint on AWS. The endpoint logs each request to CloudWatch and saves it to DynamoDB. Terraform creates the infrastructure, and GitHub Actions deploys it to `staging` and `prod`.
 
-**Contents:** [Repository](#repository) · [CI/CD pipeline](#cicd-pipeline) · [Prerequisites](#prerequisites) · [First setup](#first-setup) · [Deploy staging](#deploy-staging) · [Test the endpoint](#test-the-endpoint) · [Design choices](#design-choices) · [Security](#security) · [Known limits](#known-limits) · [Teardown](#teardown)
+## Contents
+
+- [Repository](#repository)
+- [CI/CD pipeline](#cicd-pipeline)
+- [Prerequisites](#prerequisites)
+  - [Local shell](#local-shell)
+- [First setup](#first-setup)
+- [Deploy staging](#deploy-staging)
+  - [Deploy from your computer](#deploy-from-your-computer)
+- [Test the endpoint](#test-the-endpoint)
+- [Design choices](#design-choices)
+- [Security](#security)
+  - [IAM wildcards](#iam-wildcards)
+- [Known limits](#known-limits)
+- [Teardown](#teardown)
 
 ## Repository
 
