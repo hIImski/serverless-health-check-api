@@ -11,4 +11,26 @@ locals {
   # API Gateway generates the IDs, so names cannot limit access. The policies use the Environment tag.
   api_collection_arns = [for type in ["restapis", "apikeys", "usageplans"] : "arn:aws:apigateway:${var.region}::/${type}"]
   api_resource_arns   = [for arn in local.api_collection_arns : "${arn}/*"]
+
+  vpc_cidrs = {
+    staging = "10.0.0.0/24"
+    prod    = "10.0.1.0/24"
+  }
+
+  # two zones, so the lambda keeps working if one fails
+  private_subnets = merge([
+    for env in local.environments : {
+      for index, zone in ["a", "b"] : "${env}-${zone}" => { environment = env, zone = zone, index = index }
+    }
+  ]...)
+
+  # Lambda uses the role of the function to connect it to the VPC.
+  network_interface_actions = [
+    "ec2:AssignPrivateIpAddresses",
+    "ec2:CreateNetworkInterface",
+    "ec2:DeleteNetworkInterface",
+    "ec2:DescribeNetworkInterfaces",
+    "ec2:DescribeSubnets",
+    "ec2:UnassignPrivateIpAddresses",
+  ]
 }

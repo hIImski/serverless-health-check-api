@@ -3,6 +3,8 @@
 # Permissions boundary: the most that a role created by CI can ever do.
 # The role also needs its own policy. A permission works only if both allow it.
 data "aws_iam_policy_document" "function_boundary" {
+  # checkov:skip=CKV_AWS_111:lambda needs "*" to connect to the vpc, the deny below blocks these actions for the code
+
   for_each = local.environments
 
   statement {
@@ -27,6 +29,25 @@ data "aws_iam_policy_document" "function_boundary" {
       test     = "StringEquals"
       variable = "kms:ViaService"
       values   = ["dynamodb.${var.region}.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid       = "ConnectToVpc"
+    actions   = local.network_interface_actions
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "DenyNetworkChangesFromCode"
+    effect    = "Deny"
+    actions   = local.network_interface_actions
+    resources = ["*"]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "lambda:SourceFunctionArn"
+      values   = [local.function_arns[each.key]]
     }
   }
 }
@@ -68,6 +89,13 @@ data "aws_iam_policy_document" "plan_function" {
       "iam:ListRolePolicies",
     ]
     resources = [local.function_role_arns[each.key]]
+  }
+
+  # AWS does not support resource-level permissions for these actions
+  statement {
+    sid       = "FindNetwork"
+    actions   = ["ec2:DescribeSecurityGroups", "ec2:DescribeSubnets"]
+    resources = ["*"]
   }
 
   statement {
@@ -161,6 +189,19 @@ data "aws_iam_policy_document" "deploy_function" {
       variable = "iam:PassedToService"
       values   = ["lambda.amazonaws.com"]
     }
+  }
+
+  # AWS does not support resource-level permissions for these actions.
+  statement {
+    sid       = "FindNetwork"
+    actions   = ["ec2:DescribeSecurityGroups", "ec2:DescribeSubnets", "ec2:DescribeVpcs"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "CheckNetwork"
+    actions   = ["ec2:GetSecurityGroupsForVpc"]
+    resources = [aws_vpc.this[each.key].arn]
   }
 
   # No access to the log messages.
