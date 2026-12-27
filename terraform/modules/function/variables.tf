@@ -13,6 +13,16 @@ variable "permissions_boundary_arn" {
   type        = string
 }
 
+variable "subnet_ids" {
+  description = "Private subnets for the Lambda"
+  type        = list(string)
+}
+
+variable "security_group_id" {
+  description = "Security group for the Lambda"
+  type        = string
+}
+
 variable "table_name" {
   description = "Name of the DynamoDB table that stores the requests"
   type        = string
