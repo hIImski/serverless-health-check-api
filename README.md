@@ -22,7 +22,7 @@ This project runs a `/health` endpoint on AWS. The endpoint logs each request to
 
 | Path | Contents |
 | --- | --- |
-| `bootstrap/` | State bucket, GitHub login to AWS and the CI roles. An administrator applies it by hand. |
+| `bootstrap/` | State bucket, GitHub login to AWS, CI roles and private networks. An administrator applies it by hand. |
 | `terraform/` | The application. The pipeline applies it once for each environment. |
 | `terraform/modules/` | Modules for the [database](terraform/modules/database/README.md), the [function](terraform/modules/function/README.md) and the [API](terraform/modules/api/README.md) |
 | `lambda/` | Python code, tests, locked dependencies and the build script |
@@ -174,7 +174,7 @@ Do this once for each AWS account.
 
 5. Create the GitHub secret and the environments from [Prerequisites](#prerequisites).
 
-Apply `bootstrap/` again when it changes. Do it before you merge a pull request that needs new permissions. The pipeline does not apply it, so the pipeline cannot give itself more permissions.
+Apply `bootstrap/` again when it changes. Do it before you open a pull request that needs the change, because the plan of the pull request uses it too. The pipeline does not apply it, so the pipeline cannot give itself more permissions.
 
 ## Deploy staging
 
@@ -275,6 +275,8 @@ aws dynamodb scan --table-name staging-requests-db --max-items 5
 | One Terraform root with a `.tfvars` file for each environment | Both environments run the same code. Each one has its own state file. |
 | `.s3.tfbackend` files | A Terraform backend block cannot use variables, so `init` gets the path of the state from a file. |
 | Separate `bootstrap/` | The CI roles must exist before the first deployment, and the pipeline must not change its own permissions. |
+| Networks in `bootstrap/` | The pipeline can connect the Lambda to its network, but it cannot change the network or open it to the internet. |
+| Gateway endpoint for DynamoDB | It is free. A NAT gateway costs money each hour and opens a way to the internet. |
 | Payload check in API Gateway and in the Lambda | API Gateway blocks invalid requests early. The Lambda check covers calls that do not come through the API. |
 | Standard HTTP status codes | API Gateway returns 403 for a wrong key, path and method by default. The API returns 401, 404 and 405. |
 | Pinned tools, providers, actions and Python packages | Local and CI runs use the same versions. |
@@ -288,6 +290,7 @@ aws dynamodb scan --table-name staging-requests-db --max-items 5
 
 - **Encryption:** each table has its own customer managed KMS key with yearly rotation. The key policy names the CI roles of its environment.
 - **Lambda role:** it can write to its own log group, add items to its own table and use the table key through DynamoDB. It cannot read or delete items.
+- **Private network:** the Lambda runs in its own VPC in each environment. The VPC has no route to the internet. DynamoDB is the only service that the Lambda can connect to, and the endpoint accepts only its role and its table. DNS lookups still work.
 - **CI roles:** each environment has a read-only plan role and a deploy role. The deploy role can change only the resources of its environment. It can also read APIs that have no `Environment` tag.
 - **Permissions boundary:** the pipeline can create the Lambda role only with a boundary. The role cannot get more permissions than the boundary allows.
 - **API key:** AWS generates the value. The Lambda removes the key from the event before it logs or saves the request.
@@ -303,6 +306,8 @@ These permissions use a wildcard because AWS does not support a narrower resourc
 | `kms:CreateKey`, `kms:TagResource` | A new key has no ARN yet | `Environment` tag. A key without this tag is protected only by its key policy. |
 | `apigateway` actions on APIs, API keys and usage plans | AWS generates the IDs | `Environment` tag. After a delete, Terraform reads the API without a tag, so the role can read APIs that have no tag. |
 | `logs:CreateLogStream`, `logs:PutLogEvents` | The Lambda service generates the stream names | One log group |
+| `ec2:Describe*` actions of the CI roles | AWS supports only `*` | Read-only |
+| `ec2` actions on network interfaces in the Lambda role | The Lambda service needs `*` to connect the function to the VPC | The permissions boundary denies these actions for the code of the function. |
 | `kms:Decrypt` in the permissions boundary | AWS generates the key ID | Only through DynamoDB. The policy of the role names the exact key. |
 
 In a key policy, the resource `*` means only the key that has the policy.
@@ -310,6 +315,7 @@ In a key policy, the resource `*` means only the key that has the policy.
 ## Known limits
 
 - **Shared account:** IAM checks the resource in the URL of an API Gateway request, but not an ID inside the request. A test on AWS showed that the `staging` deploy role can read the `prod` API key this way. The role cannot change the `prod` API. Separate accounts remove this risk.
+- **VPC connection:** the pipeline manages the settings of the Lambda, so a merged change can remove the Lambda from the VPC. An IAM condition can require the VPC, but it can also block updates that do not send the VPC settings.
 - **API key in the state:** Terraform stores the value of the API key in the state, and the plan roles can read it. A person who can push a branch to this repository can get the key. Forks do not get AWS access.
 - **Authentication:** AWS does not recommend API keys as the only authentication. For real users, add IAM, Cognito or a Lambda authorizer.
 - **Throttling:** AWS applies the limits on a best-effort basis. AWS WAF gives stronger protection, for an additional monthly cost.
@@ -354,7 +360,7 @@ Set up the [local shell](#local-shell) first. Start each step from the root of t
      terraform destroy -var-file="staging.tfvars"
    ```
 
-5. Destroy `bootstrap/`. Do this last, because its bucket contains the state of both environments.
+5. Destroy `bootstrap/`. Do this last, because its bucket contains the state of both environments. AWS needs up to 45 minutes to release the network interfaces of the Lambda, so the subnets and security groups can take that long.
 
    The `perl` command replaces the `lifecycle` block of the bucket with `force_destroy = true`, so that Terraform can delete it (or you can replace the block manually as well). The next commands apply this change, move the state to your computer and destroy the resources:
 
