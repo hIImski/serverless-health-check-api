@@ -278,6 +278,7 @@ aws dynamodb scan --table-name staging-requests-db --max-items 5
 | Networks in `bootstrap/` | The pipeline can connect the Lambda to its network, but it cannot change the network or open it to the internet. |
 | Gateway endpoint for DynamoDB | It is free. A NAT gateway costs money each hour and opens a way to the internet. |
 | Payload check in API Gateway and in the Lambda | API Gateway blocks invalid requests early. The Lambda check covers calls that do not come through the API. |
+| Plan and apply in one job, after the approval | The approver reads the `prod` plan of the pull request. The deploy job then makes a new plan, which can differ if `prod` changed in the meantime. To apply the approved plan itself, the pipeline must pass the plan file and the Lambda package between jobs. The plan file contains the API key, and artifacts of a public repository are public, so it also needs encryption. One person deploys this project, so the risk is low. A team needs the saved plan. |
 | Standard HTTP status codes | API Gateway returns 403 for a wrong key, path and method by default. The API returns 401, 404 and 405. |
 | Pinned tools, providers, actions and Python packages | Local and CI runs use the same versions. |
 
