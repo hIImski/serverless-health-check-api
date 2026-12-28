@@ -46,7 +46,7 @@ flowchart LR
 | `deploy-environment.yml` | Called by `deploy.yml` | Lambda package, plan, apply and smoke test for one environment |
 
 - A failed check stops the deployment before Terraform connects to AWS.
-- The smoke test calls `/health` with the API key and expects 200. Then it calls without the key and expects 401.
+- The smoke test sends a GET and a POST request with the API key and expects 200. It expects 401 without the key, and 400 for a POST request without `payload`.
 - The pipeline builds the Lambda package from locked dependencies. Terraform publishes a new Lambda version only when the package or the settings change. The `live` alias points to the newest version.
 - To roll back, revert the commit and merge.
 - Dependabot opens weekly pull requests for `boto3` and the GitHub Actions.
