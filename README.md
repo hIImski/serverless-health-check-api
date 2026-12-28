@@ -312,9 +312,11 @@ These permissions use a wildcard because AWS does not support a narrower resourc
 
 In a key policy, the resource `*` means only the key that has the policy.
 
+The key policy also allows `kms:*` to the AWS account. This is the AWS default. It lets IAM policies give access to the key, and the Lambda role gets `kms:Decrypt` this way. Without it, nobody can manage the key after the CI roles are deleted.
+
 ## Known limits
 
-- **Shared account:** IAM checks the resource in the URL of an API Gateway request, but not an ID inside the request. A test on AWS showed that the `staging` deploy role can read the `prod` API key this way. The role cannot change the `prod` API. Separate accounts remove this risk.
+- **Shared account:** IAM checks the resource in the URL of an API Gateway request, but not an ID inside the request. Tests on AWS showed that the `staging` deploy role can read the `prod` API key this way. It can also make its own API key work on the `prod` URL. The role cannot change the `prod` API. Separate accounts remove this risk.
 - **VPC connection:** the pipeline manages the settings of the Lambda, so a merged change can remove the Lambda from the VPC. An IAM condition can require the VPC, but it can also block updates that do not send the VPC settings.
 - **API key in the state:** Terraform stores the value of the API key in the state, and the plan roles can read it. A person who can push a branch to this repository can get the key. Forks do not get AWS access.
 - **Authentication:** AWS does not recommend API keys as the only authentication. For real users, add IAM, Cognito or a Lambda authorizer.
