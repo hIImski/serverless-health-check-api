@@ -49,7 +49,7 @@ flowchart LR
 - The smoke test sends a GET and a POST request with the API key and expects 200. It expects 401 without the key, and 400 for a POST request without `payload`.
 - The pipeline builds the Lambda package from locked dependencies. Terraform publishes a new Lambda version only when the package or the settings change. The `live` alias points to the newest version.
 - To roll back, revert the commit and merge.
-- Dependabot opens weekly pull requests for `boto3` and the GitHub Actions.
+- Dependabot looks for new versions of `boto3` and the GitHub Actions each week, and opens a pull request when it finds one.
 
 GitHub Actions gets short-lived AWS credentials through OpenID Connect (OIDC). The repository has no AWS access keys.
 
@@ -74,7 +74,7 @@ You need only Terraform, AWS CLI and uv to deploy from your computer.
 mise trust && mise install
 ```
 
-**AWS:** one account, and a local AWS CLI profile with administrator access. Use it for `bootstrap/`, for local commands and for the teardown.
+**AWS:** you need one account and a local AWS CLI profile with administrator access. Use this profile for `bootstrap/`, for local commands and for the teardown.
 
 > [!NOTE]
 > An AWS account can have only one OIDC provider for GitHub. If your account has one, import it after `terraform init` in [First setup](#first-setup):
@@ -288,13 +288,13 @@ aws dynamodb scan --table-name staging-requests-db --max-items 5
 
 ## Security
 
-- **Encryption:** each table has its own customer managed KMS key with yearly rotation. The key policy names the CI roles of its environment.
-- **Lambda role:** it can write to its own log group, add items to its own table and use the table key through DynamoDB. It cannot read or delete items.
-- **Private network:** the Lambda runs in its own VPC in each environment. The VPC has no route to the internet. DynamoDB is the only service that the Lambda can connect to, and the endpoint accepts only its role and its table. DNS lookups still work.
-- **CI roles:** each environment has a read-only plan role and a deploy role. The deploy role can change only the resources of its environment. It can also read APIs that have no `Environment` tag.
-- **Permissions boundary:** the pipeline can create the Lambda role only with a boundary. The role cannot get more permissions than the boundary allows.
-- **API key:** AWS generates the value. The Lambda removes the key from the event before it logs or saves the request.
-- **Security scan:** Checkov must pass before each deployment. Each skipped check has a reason in the code.
+- **Encryption.** Each table has its own customer managed KMS key with yearly rotation. The key policy names the CI roles of its environment.
+- **Lambda role.** It can write to its own log group, add items to its own table and use the table key through DynamoDB. It cannot read or delete items.
+- **Private network.** The Lambda runs in its own VPC in each environment. The VPC has no route to the internet. DynamoDB is the only service that the Lambda can connect to, and the endpoint accepts only its role and its table. DNS lookups still work.
+- **CI roles.** Each environment has a read-only plan role and a deploy role. The deploy role can change only the resources of its environment. It can also read APIs that have no `Environment` tag.
+- **Permissions boundary.** The pipeline can create the Lambda role only with a boundary. The role cannot get more permissions than the boundary allows.
+- **API key.** AWS generates the value. The Lambda removes the key from the event before it logs or saves the request.
+- **Security scan.** Checkov must pass before each deployment. Each skipped check has a reason in the code.
 
 ### IAM wildcards
 
@@ -316,15 +316,15 @@ The key policy also allows `kms:*` to the AWS account. This is the AWS default. 
 
 ## Known limits
 
-- **Shared account:** IAM checks the resource in the URL of an API Gateway request, but not an ID inside the request. Tests on AWS showed that the `staging` deploy role can read the `prod` API key this way. It can also make its own API key work on the `prod` URL. The role cannot change the `prod` API. Separate accounts remove this risk.
-- **VPC connection:** the pipeline manages the settings of the Lambda, so a merged change can remove the Lambda from the VPC. An IAM condition can require the VPC, but it can also block updates that do not send the VPC settings.
-- **API key in the state:** Terraform stores the value of the API key in the state, and the plan roles can read it. A person who can push a branch to this repository can get the key. Forks do not get AWS access.
-- **Authentication:** AWS does not recommend API keys as the only authentication. For real users, add IAM, Cognito or a Lambda authorizer.
-- **Throttling:** AWS applies the limits on a best-effort basis. AWS WAF gives stronger protection, for an additional monthly cost.
-- **Logs:** the Lambda logs only the requests that reach it. API Gateway access logs need a role for the whole account, so they are off.
-- **Large requests:** a DynamoDB item can have at most 400 KB. The Lambda logs a larger request but cannot save it, and the client gets a server error.
-- **Personal data:** the logs and the table contain the IP address of the client. CloudWatch deletes the logs after 365 days. The table keeps its items.
-- **Tags:** the pipeline cannot change the tags of an existing API, API key or usage plan. An administrator must apply such a change.
+- **Shared account.** IAM checks the resource in the URL of an API Gateway request, but not an ID inside the request. Tests on AWS showed that the `staging` deploy role can read the `prod` API key this way. It can also make its own API key work on the `prod` URL. The role cannot change the `prod` API. Separate accounts remove this risk.
+- **VPC connection.** The pipeline manages the settings of the Lambda, so a merged change can remove the Lambda from the VPC. An IAM condition can require the VPC, but it can also block updates that do not send the VPC settings.
+- **API key in the state.** Terraform stores the value of the API key in the state, and the plan roles can read it. A person who can push a branch to this repository can get the key. Forks do not get AWS access.
+- **Authentication.** AWS does not recommend API keys as the only authentication. For real users, add IAM, Cognito or a Lambda authorizer.
+- **Throttling.** AWS applies the limits on a best-effort basis. AWS WAF gives stronger protection, for an additional monthly cost.
+- **Logs.** The Lambda logs only the requests that reach it. API Gateway access logs need a role for the whole account, so they are off.
+- **Large requests.** A DynamoDB item can have at most 400 KB. The Lambda logs a larger request but cannot save it, and the client gets a server error.
+- **Personal data.** The logs and the table contain the IP address of the client. CloudWatch deletes the logs after 365 days. The table keeps its items.
+- **Tags.** The pipeline cannot change the tags of an existing API, API key or usage plan. An administrator must apply such a change.
 
 ## Teardown
 
@@ -364,7 +364,7 @@ Set up the [local shell](#local-shell) first. Start each step from the root of t
 
 5. Destroy `bootstrap/`. Do this last, because its bucket contains the state of both environments. AWS needs up to 45 minutes to release the network interfaces of the Lambda, so the subnets and security groups can take that long.
 
-   The `perl` command replaces the `lifecycle` block of the bucket with `force_destroy = true`, so that Terraform can delete it (or you can replace the block manually as well). The next commands apply this change, move the state to your computer and destroy the resources:
+   The `perl` command replaces the `lifecycle` block of the bucket with `force_destroy = true`, so that Terraform can delete it. You can also edit the block by hand. The next commands apply this change, move the state to your computer and destroy the resources:
 
    ```bash
    cd bootstrap
